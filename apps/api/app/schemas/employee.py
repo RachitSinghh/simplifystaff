@@ -35,6 +35,15 @@ class EmployeeUpdate(BaseModel):
     start_date: date | None = None
 
 
+class PhotoPresignIn(BaseModel):
+    content_type: str
+
+
+class PhotoPresignOut(BaseModel):
+    upload_url: str
+    object_key: str
+
+
 class EmployeeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
