@@ -31,7 +31,10 @@ def shift_end_at(shift: Shift, tz: ZoneInfo) -> datetime:
 
 def close_stale_open_records(db: Session, as_of: datetime) -> list[AttendanceRecord]:
     open_records = db.scalars(
-        select(AttendanceRecord).where(AttendanceRecord.clock_out_at.is_(None))
+        select(AttendanceRecord).where(
+            AttendanceRecord.clock_in_at.is_not(None),
+            AttendanceRecord.clock_out_at.is_(None),
+        )
     ).all()
 
     closed = []
