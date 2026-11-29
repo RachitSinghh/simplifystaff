@@ -10,6 +10,7 @@ dependencies = [
   "alembic>=1.14",
   "psycopg[binary]>=3.2",
   "pyjwt>=2.9",
+  "boto3>=1.35",
 ]
 
 [dependency-groups]
@@ -29,5 +30,7 @@ extend-exclude = ["alembic/versions"]
 extend-immutable-calls = [
   "fastapi.Depends",
   "fastapi.params.Depends",
+  "fastapi.Query",
+  "fastapi.params.Query",
   "app.core.deps.require_role",
 ]
