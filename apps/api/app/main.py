@@ -4,6 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 
+import utils.transport
+import utils.session
 settings = get_settings()
 
 app = FastAPI(title="SimplyStaff API")
