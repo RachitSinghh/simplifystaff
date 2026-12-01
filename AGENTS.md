@@ -22,12 +22,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Name branches by type and purpose, for example `fix/login-redirect` or `feat/stripe-integration`.
 
 ## After finishing
+- Use /i-have-adhd:i-have-adhd to explain things.
 - Summarize in 3-4 short bullet points, one line each.
 - Cover what changed, which files were touched, and anything I need to act on.
 - Skip step-by-step recaps, restating my request, and closing offers.
 
-<!-- END:nextjs-agent-rules -->
-
 ## Ticket workflow
 - Working through `documents/TICKETS.md`: the moment a ticket's acceptance criteria are all verified, say so explicitly (e.g. "FOUND-2 done") before doing anything else.
 - Then move straight on to the next ticket per the dependency graph, without waiting for a go-ahead — unless something's genuinely ambiguous and needs a decision only I can make.
+
+<!-- END:nextjs-agent-rules -->
