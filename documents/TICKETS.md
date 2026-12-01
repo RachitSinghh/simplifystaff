@@ -13,6 +13,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### FOUND-1 — Scaffold the FastAPI backend as a monorepo app
 **Priority:** must-have
 **Depends on:** none
+**Status:** ✅ Done
 
 **Description:** Add `apps/api` as a sibling to the existing `apps/web` Next.js app inside this pnpm/Turborepo monorepo. Create the folder structure: `app/main.py`, `app/core/{config.py,security.py,deps.py}`, `app/db/{base.py,session.py}`, `app/models/`, `app/schemas/`, `app/api/v1/{router.py,routes/}`, `app/services/`, `alembic/`, `tests/`, plus `pyproject.toml`, `alembic.ini`, `Dockerfile`. Because `pnpm-workspace.yaml` globs `apps/*` and expects every app to have a `package.json`, add a minimal `package.json` to `apps/api` with `"dev": "uvicorn app.main:app --reload"` and `"lint": "ruff check ."` so `turbo dev`/`turbo lint` work across both apps from the repo root without pulling Python into the JS dependency graph. Load config via `pydantic-settings` reading the env vars listed in TECHNICAL.md §4 (`DATABASE_URL`, `JWT_SECRET_KEY`, `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `ENVIRONMENT`, `OTP_SIMULATION_MODE`, `CORS_ORIGINS`, `S3_*`).
 
@@ -27,6 +28,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### FOUND-2 — Database schema and Alembic migrations for all core tables
 **Priority:** must-have
 **Depends on:** FOUND-1
+**Status:** ✅ Done
 
 **Description:** Using SQLAlchemy 2.0 models + Alembic migrations (never hand-applied schema changes — PRD foundation rule 6 forbids shortcuts that must be torn out later), create the tables defined in TECHNICAL.md §3: `companies`, `locations`, `job_titles`, `employees`, `otp_codes`, `refresh_tokens`, `shifts`, `attendance_records`, `kpis`, `targets`, `kpi_progress_entries`. Every table except `companies` itself carries a `company_id UUID FK → companies`, even though the showcase only ever has one company row — this is PRD foundation rule 1 and is cheap now, expensive to retrofit. All primary keys are UUIDs, not auto-increment integers. Use the exact field lists and types from TECHNICAL.md §3.1–3.11 (e.g. `employees.employee_code` auto-generated like `EMP-0001`, unique per company not globally; `employees.is_active` with every "current staff" query filtering on it per foundation rule 5 — deactivate, never delete; `attendance_records.status` enum `on_time`/`late`/`absent`; `shifts.status` enum `draft`/`published`/`cancelled`; `kpis.direction` enum `higher_is_better`/`lower_is_better`).
 
@@ -41,6 +43,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### FOUND-3 — Tenant-scoping dependency (`get_current_company`)
 **Priority:** must-have
 **Depends on:** FOUND-2
+**Status:** ✅ Done
 
 **Description:** Build exactly one shared FastAPI dependency in `app/core/deps.py` — `get_current_company(employee = Depends(get_current_employee))` — that every route filters through to get the caller's `company_id`. This is the single structural guarantee against a tenant leak: TECHNICAL.md is explicit that the only way to make a leak structurally impossible with one developer is one shared gate every query passes through, not a `WHERE company_id = ...` added by hand on fifty separate endpoints. No route handler should query any table without going through this dependency.
 
@@ -54,6 +57,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### FOUND-4 — Role-permission dependency and server-side enforcement
 **Priority:** must-have
 **Depends on:** FOUND-3
+**Status:** ✅ Done
 
 **Description:** Build a `require_role(*roles)` dependency (or equivalent) usable on any route to restrict access to `owner`, `branch_manager`, `shift_supervisor`, or `staff`, per the full capability matrix in SECURITY.md §2 (e.g. only `owner`/`branch_manager` can assign KPI targets; only `owner` sees cross-branch data; `branch_manager`/`shift_supervisor` are boxed to their own `location_id`; `staff` is boxed to their own `employee_id` row). Per SECURITY.md §3's "nested boxes" model and TECHNICAL.md's config note #2, this check lives only in FastAPI route dependencies — the Next.js `lib/roles.ts` map is UI convenience for hiding menu items, never the actual gate.
 
@@ -68,6 +72,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### FOUND-5 — Seed script: 25 staff, 2 branches, 4 weeks of history
 **Priority:** must-have
 **Depends on:** PEOPLE-1, SHIFT-1, ATT-1, KPI-1, KPI-2, KPI-3
+**Status:** ✅ Done
 
 **Description:** Write `apps/api/app/db/seed.py` (a standalone script, not an Alembic migration — TECHNICAL.md's config note #5 keeps seed data separate from schema history so resetting demo data never means rewriting migrations) that creates one company (`sector = restaurant`), two locations, a realistic job-title list (owner, branch manager, chef, waiter, cashier, kitchen helper), 25 employees distributed across both branches and roles, 4 weeks of shift + attendance history with a realistic mix of on-time/late/absent, the starter KPI set (on-time attendance, customer rating, upsell rate, food waste), and targets + progress entries for a meaningful subset of staff so the KPI progress bars and dashboards have real data to show.
 
@@ -114,6 +119,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### AUTH-1 — Phone + OTP backend, simulated delivery
 **Priority:** must-have
 **Depends on:** FOUND-2, FOUND-3
+**Status:** ✅ Done
 
 **Description:** Implement `POST /api/v1/auth/otp/request` (`{phone}`) and `POST /api/v1/auth/otp/verify` (`{phone, code}`) per SECURITY.md §1. On request: generate a 6-digit code, store only a *hashed* version in `otp_codes` (never plaintext), set an expiry, and — since `OTP_SIMULATION_MODE=true` for the showcase — return the code in the API response for a dev banner instead of sending real SMS (TECHNICAL.md §4). On verify: check the code matches, has not expired, has not already been consumed; reject silently on any failure without revealing *which* reason (SECURITY.md §4 — don't leak whether a phone number is even registered, or whether a code was wrong vs. expired vs. reused). On success, issue a JWT access token (30 min expiry) and refresh token (30 days, stored hashed in `refresh_tokens`) per TECHNICAL.md §4's `ACCESS_TOKEN_EXPIRE_MINUTES`/`REFRESH_TOKEN_EXPIRE_DAYS`. Block login entirely, before a code is even sent, for any employee with `is_active = false` ("This account is no longer active" — SECURITY.md §4).
 
@@ -129,6 +135,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### AUTH-2 — Token refresh and session revocation
 **Priority:** must-have
 **Depends on:** AUTH-1
+**Status:** ✅ Done
 
 **Description:** Implement the silent-refresh flow: when an access token expires mid-use, the client presents the refresh token to get a new access token without re-prompting for a code (SECURITY.md §1, §4 — "no visible error at all"). Implement refresh-token revocation tied to deactivation: the moment an employee is marked inactive, their `refresh_tokens` rows are revoked (`revoked_at` set), logging them out everywhere immediately without any action on their part. A revoked or expired refresh token returns "Your session has ended. Log in again." without stating *why* (expired vs. admin-revoked isn't the user's business, per SECURITY.md §4).
 
@@ -183,6 +190,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### PEOPLE-1 — Employee CRUD API with auto-generated employee codes
 **Priority:** must-have
 **Depends on:** FOUND-2, FOUND-3, FOUND-4
+**Status:** ✅ Done
 
 **Description:** Build `app/api/v1/routes/employees.py`: create, list, get-by-id, update, and deactivate (never delete — foundation rule 5) employee records, scoped through FOUND-3/FOUND-4. On create, auto-generate `employee_code` in the `EMP-0001` format, unique per `company_id` (not globally — TECHNICAL.md §3.4). Enforce phone-number uniqueness per company at creation time (SECURITY.md §4 — "That phone number is already registered."). Role, branch (`location_id`), start date, and employee ID are admin-controlled fields; a `staff`-role caller hitting the update endpoint on their own record can only change a limited contact-style field set (phone aside, since that's the login identifier — exact field list to be finalized but must exclude `role`, `location_id`, `employee_code`, `start_date` per SECURITY.md §2's staff-member "cannot do" list).
 
@@ -225,6 +233,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### PEOPLE-4 — Employee photo upload (Cloudflare R2 presigned flow)
 **Priority:** must-have
 **Depends on:** PEOPLE-1, PEOPLE-3
+**Status:** ✅ Done
 
 **Description:** Implement the full flow from FRONTEND_SPEC.md B1: frontend calls `POST /api/v1/employees/{id}/photo/presign` with `{content_type}`; backend (holding R2 credentials server-side only — `S3_ACCESS_KEY`/`S3_SECRET_KEY`/`S3_ENDPOINT`/`S3_BUCKET`, TECHNICAL.md §4) requests a short-TTL presigned PUT URL scoped to that employee's object key and returns `{upload_url, object_key}`; frontend `PUT`s the image bytes directly to R2 with the exact `Content-Type` used at signing time (a mismatch 403s — R2 signs `Content-Type` into the URL); on a successful PUT, frontend calls `PATCH /api/v1/employees/{id}` with `{photo_url: object_key}` to persist it. Per SECURITY.md §4, a failed photo upload must never block or corrupt the rest of the profile save — it's a separate step with its own failure message: "Photo didn't upload. The rest of the profile was saved, you can add a photo later."
 
@@ -238,6 +247,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### PEOPLE-5 — Branches (locations) management
 **Priority:** must-have
 **Depends on:** FOUND-2, FOUND-3
+**Status:** ✅ Done
 
 **Description:** Build CRUD for `locations` (TECHNICAL.md §3.2 — name, address, timezone, nullable opening_hours) scoped to the company. The showcase needs exactly two sample branches, but build the screen as general CRUD, not two hardcoded rows, since PRD foundation rule 2 forbids hardcoding data like this into code. `timezone` must be stored and used for all late-arrival calculations against that branch's local time, not server time (TECHNICAL.md §3.2, §4 config note #4).
 
@@ -251,6 +261,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### PEOPLE-6 — Job titles as editable company data
 **Priority:** must-have
 **Depends on:** FOUND-2, FOUND-3
+**Status:** ✅ Done
 
 **Description:** Build CRUD for `job_titles` (TECHNICAL.md §3.3), scoped to the company, with an `is_active` soft-disable rather than delete. This is what PRD foundation rule 2 means by "job titles... stored as editable data and never typed into the code" — and it's what makes future sector templates possible without new code, since loading a template later just means inserting rows here.
 
@@ -266,6 +277,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### SHIFT-1 — Shift data model and CRUD API
 **Priority:** must-have
 **Depends on:** FOUND-2, FOUND-3, FOUND-4, PEOPLE-5
+**Status:** ✅ Done
 
 **Description:** Build `app/api/v1/routes/shifts.py` for `shifts` (TECHNICAL.md §3.7): create/update/list shifts scoped by `location_id`, with `employee_id` nullable (an open, unassigned slot), `status` enum `draft`/`published`/`cancelled`, and `created_by` tracking the manager. Enforce that only `owner`/`branch_manager` can create or edit shifts, and only for their own branch (except owner, cross-branch) — per SECURITY.md §2.
 
@@ -292,6 +304,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### SHIFT-3 — Copy-last-week
 **Priority:** must-have
 **Depends on:** SHIFT-2
+**Status:** ✅ Done
 
 **Description:** Build the "copy last week" `button-secondary` positioned above the grid (not inside it, since it acts on the whole week — FRONTEND_SPEC A5). It duplicates the prior week's shift rows into the current week as new `draft`-status rows (TECHNICAL.md §3.7 — "the copy-last-week button duplicates draft rows for the new week").
 
@@ -305,6 +318,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### SHIFT-4 — Shift conflict detection and warning
 **Priority:** must-have
 **Depends on:** SHIFT-1, SHIFT-2
+**Status:** ✅ Done
 
 **Description:** Implement SECURITY.md §5 edge case #2 (must-handle-before-demo): if a manager assigns the same employee to two overlapping shifts, the grid must warn, not silently allow it. Per FRONTEND_SPEC A5: render a 3px `error`-colored left border plus a small warning icon on both overlapping cells. The manager can still choose to double-book — the UI refuses to stay quiet about it, it doesn't block the action outright.
 
@@ -332,6 +346,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### ATT-1 — Clock-in/out API with server-computed late flag
 **Priority:** must-have
 **Depends on:** SHIFT-1
+**Status:** ✅ Done
 
 **Description:** Build `app/api/v1/routes/attendance.py`: clock-in and clock-out endpoints writing to `attendance_records` (TECHNICAL.md §3.8). On clock-in, compute `status` (`on_time`/`late`/`absent`) and `minutes_late` server-side by comparing `clock_in_at` against the linked shift's `start_time` plus a grace period, converted through the branch's `timezone` (never server time — TECHNICAL.md §4 config note #4). Store the computed status, don't recompute it on every dashboard read. If no scheduled shift exists for that employee that day, clock-in still succeeds and is recorded with `shift_id = null` rather than being blocked (SECURITY.md §4). Implement edge case #3 from SECURITY.md §5: the exact minute a clock-in tips from on-time to late must be an explicit, tested boundary (e.g. clock-in at exactly `start_time + grace_period` — pick and document which side wins, then test it).
 
@@ -358,6 +373,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### ATT-3 — Attendance records view (per branch, per day)
 **Priority:** must-have
 **Depends on:** ATT-1
+**Status:** ✅ Done
 
 **Description:** Build the attendance list for `shift_supervisor` (today's shift, mark/review attendance for their branch) and `branch_manager`/`owner` (broader view — manager sees their branch, owner sees all branches) per SECURITY.md §2 and the PRD's "Attendance record per person per day showing on time, late or absent." Use the UI-1 data table with status shown via the A2 color mapping (on_time=success green, late=warning amber, absent=error red).
 
@@ -371,6 +387,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### ATT-4 — Open-ended clock-out handling
 **Priority:** must-have
 **Depends on:** ATT-1
+**Status:** ✅ Done
 
 **Description:** Implement SECURITY.md §5 edge case #4 (must-handle-before-demo): a staff member clocks in but never clocks out (forgets, or the app crashes). Define and implement an explicit end-of-day behavior — e.g. a scheduled job or end-of-day check that marks any `attendance_records` row with `clock_in_at` set and `clock_out_at` still null (past the shift's end time, or past end of day) as needing resolution, rather than leaving it open forever with no defined state.
 
@@ -385,6 +402,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### KPI-1 — KPI library (fixed starter set, data not code)
 **Priority:** must-have
 **Depends on:** FOUND-2, FOUND-3
+**Status:** ✅ Done
 
 **Description:** Build CRUD for `kpis` (TECHNICAL.md §3.9 — name, unit, direction enum `higher_is_better`/`lower_is_better`, `is_active`). The showcase starter set (on-time attendance, customer rating, upsell rate, food waste) must be inserted as rows via FOUND-5's seed script, not hardcoded as strings anywhere in the frontend — "direction" matters here specifically so food waste (lower is better) and on-time attendance (higher is better) compute on-track/off-track in opposite directions correctly downstream in KPI-3.
 
@@ -398,6 +416,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### KPI-2 — Target assignment API
 **Priority:** must-have
 **Depends on:** KPI-1, PEOPLE-1
+**Status:** ✅ Done
 
 **Description:** Build create/list endpoints for `targets` (TECHNICAL.md §3.10 — employee_id, kpi_id, target_value, period_start/end, assigned_by). Only `owner`/`branch_manager` can assign a target, and only to staff within their own branch scope (SECURITY.md §2 — manager "can assign a numeric performance target to any staff member in their branch"). Reject assignment against a retired KPI (KPI-1).
 
@@ -411,6 +430,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### KPI-3 — Progress entries and derived status calculation
 **Priority:** must-have
 **Depends on:** KPI-2
+**Status:** ✅ Done
 
 **Description:** Build `kpi_progress_entries` (TECHNICAL.md §3.11 — target_id, value, recorded_at, recorded_by) create/list endpoints, plus a service function (`app/services/kpi_service.py` per TECHNICAL.md §2's folder plan) that derives the target's current progress-vs-target status from the *latest* entry rather than storing it redundantly — accounting for the KPI's `direction` (KPI-1) so a lower-is-better metric like food waste computes correctly against its target.
 
@@ -452,6 +472,7 @@ Priority key: **must-have** = demo breaks without it. **nice-to-have** = only if
 ### DASH-1 — Owner dashboard API (headcount, attendance rate, late arrivals, KPI status per branch)
 **Priority:** must-have
 **Depends on:** PEOPLE-1, ATT-1, KPI-3
+**Status:** ✅ Done
 
 **Description:** Build an endpoint aggregating, per branch: headcount, attendance rate (on-time ÷ total expected clock-ins over a period), late arrivals this week, and KPI status breakdown — exactly the PRD must-have list for the owner dashboard. Scope results to all branches for `owner`, and to the caller's own branch for `branch_manager` (reusing the same endpoint with FOUND-3/4 scoping rather than building two separate endpoints).
 
