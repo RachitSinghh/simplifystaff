@@ -85,6 +85,7 @@ def clock_out(
         .where(
             AttendanceRecord.company_id == company_id,
             AttendanceRecord.employee_id == actor.id,
+            AttendanceRecord.clock_in_at.is_not(None),
             AttendanceRecord.clock_out_at.is_(None),
         )
         .order_by(AttendanceRecord.clock_in_at.desc())
