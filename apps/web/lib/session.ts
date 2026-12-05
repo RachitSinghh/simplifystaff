@@ -45,6 +45,25 @@ export async function startSession(user: SessionUser, tokens?: SessionTokens) {
   })
 }
 
+export async function getSessionTokens() {
+  const jar = await cookies()
+  return {
+    accessToken: jar.get(ACCESS_TOKEN_COOKIE)?.value,
+    refreshToken: jar.get(REFRESH_TOKEN_COOKIE)?.value,
+  }
+}
+
+export async function saveAccessToken(accessToken: string) {
+  try {
+    ;(await cookies()).set(ACCESS_TOKEN_COOKIE, accessToken, {
+      ...cookieOptions,
+      maxAge: ACCESS_TOKEN_MAX_AGE_SECONDS,
+    })
+  } catch {
+    return
+  }
+}
+
 export async function endSession() {
   const jar = await cookies()
   for (const name of [USER_COOKIE, ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE]) {

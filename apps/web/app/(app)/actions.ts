@@ -2,9 +2,9 @@
 
 import { redirect } from "next/navigation"
 
-import { endSession } from "@/lib/session"
+import { revokeSession } from "@/lib/auth"
 
 export async function logOut() {
-  await endSession()
+  await revokeSession()
   redirect("/login")
 }
