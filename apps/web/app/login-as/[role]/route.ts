@@ -1,8 +1,7 @@
-import { cookies } from "next/headers"
 import { notFound, redirect } from "next/navigation"
 
 import { isRole } from "@/lib/roles"
-import { DEMO_ROLE_COOKIE } from "@/lib/session"
+import { DEMO_USERS, startSession } from "@/lib/session"
 
 export async function GET(
   _request: Request,
@@ -10,6 +9,6 @@ export async function GET(
 ) {
   const { role } = await params
   if (process.env.NODE_ENV === "production" || !isRole(role)) notFound()
-  ;(await cookies()).set(DEMO_ROLE_COOKIE, role)
+  await startSession(DEMO_USERS[role])
   redirect("/")
 }

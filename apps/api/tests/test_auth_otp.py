@@ -111,6 +111,7 @@ def test_verify_otp_succeeds_and_issues_tokens(seeded_employees):
     body = response.json()
     assert body["access_token"]
     assert body["refresh_token"]
+    assert body["role"] == seeded_employees["active"].role.value
 
 
 def test_verify_otp_rejects_wrong_code(seeded_employees):

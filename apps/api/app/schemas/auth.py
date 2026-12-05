@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+from app.models.enums import EmployeeRole
+
 
 class OtpRequestIn(BaseModel):
     phone: str
@@ -19,6 +21,8 @@ class OtpVerifyOut(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    name: str
+    role: EmployeeRole
 
 
 class RefreshIn(BaseModel):
