@@ -2,9 +2,9 @@
 
 import { redirect } from "next/navigation"
 
+import { postAuth } from "@/lib/auth"
 import { startSession } from "@/lib/session"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 const COUNTRY_CODE = "+1"
 const TOO_MANY_ATTEMPTS_MESSAGE =
   "Too many attempts. Try again in a few minutes."
@@ -21,14 +21,6 @@ export type VerifyCodeState = { error?: string }
 
 function toE164(nationalPhone: string) {
   return `${COUNTRY_CODE}${nationalPhone}`
-}
-
-function postAuth(path: string, body: Record<string, string>) {
-  return fetch(`${API_URL}/api/v1/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  })
 }
 
 async function errorMessage(response: Response) {
