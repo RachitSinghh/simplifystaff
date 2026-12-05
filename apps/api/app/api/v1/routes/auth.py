@@ -95,6 +95,8 @@ def verify_otp(payload: OtpVerifyIn, db: Session = Depends(get_db)) -> OtpVerify
     return OtpVerifyOut(
         access_token=create_access_token(str(employee.id)),
         refresh_token=refresh_token_value,
+        name=f"{employee.first_name} {employee.last_name}",
+        role=employee.role,
     )
 
 
